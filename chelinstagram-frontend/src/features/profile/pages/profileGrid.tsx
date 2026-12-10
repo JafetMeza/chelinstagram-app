@@ -168,7 +168,7 @@ const ProfileGrid = () => {
             </div>
 
             {/* Grid Section */}
-            <div className="border-t dark:border-zinc-900 mt-2 flex-1">
+            <div className="border-t dark:border-zinc-900 mt-2 flex-1 -mx-4 sm:mx-0">
                 {canSeeContent ? (
                     <>
                         <div className="grid grid-cols-3 gap-0.5 p-0.5">

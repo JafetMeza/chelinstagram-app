@@ -72,7 +72,7 @@ const Home = () => {
     };
 
     return (
-        <div className="flex flex-col gap-6 w-full pb-10">
+        <div className="flex flex-col gap-6 -mx-4 sm:mx-0 w-auto sm:w-full pb-10">
             {loading && posts.length === 0 && (
                 <>
                     <PostSkeleton />

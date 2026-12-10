@@ -72,7 +72,7 @@ const EditProfile = () => {
     return (
         <div className="flex flex-col h-full bg-white dark:bg-black text-black dark:text-white">
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b dark:border-zinc-800 sticky top-0 bg-white dark:bg-black z-10">
+            <div className="flex items-center justify-between p-4 -mx-4 sm:mx-0 border-b dark:border-zinc-800 sticky top-0 bg-white dark:bg-black z-10">
                 <button onClick={() => navigate(-1)} className="p-1">
                     <FontAwesomeIcon icon={faChevronLeft} className="text-xl" />
                 </button>

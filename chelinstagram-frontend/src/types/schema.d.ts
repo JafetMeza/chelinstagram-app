@@ -239,6 +239,11 @@ export interface StoryTextOverlay {
   bold: boolean;
   italic: boolean;
   underline: boolean;
+  /**
+   * @min 10
+   * @max 100
+   */
+  width?: number;
 }
 
 export interface Story {

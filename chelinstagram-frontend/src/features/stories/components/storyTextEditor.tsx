@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXmark, faFont, faTrash, faMinus, faPlus, faBold, faItalic, faUnderline } from '@fortawesome/free-solid-svg-icons';
 import TextOverlayLayer from './textOverlayLayer';
-import { OVERLAY_TEXT_CLASS, getOverlayPositionStyle, getOverlayTextStyle } from '../lib/overlayStyle';
+import { OVERLAY_TEXT_CLASS, getOverlayBoxStyle, getOverlayPositionStyle, getOverlayTextStyle } from '../lib/overlayStyle';
 import StoryMediaPreview from './storyMediaPreview';
 import {
     TextOverlay, MediaCrop, STORY_FONTS, TEXT_COLORS,
     MIN_FONT_SIZE, MAX_FONT_SIZE, DEFAULT_FONT_SIZE, MAX_TEXT_OVERLAYS, MAX_TEXT_LENGTH,
+    MIN_TEXT_WIDTH, MAX_TEXT_WIDTH,
 } from '../lib/types';
 
 const createOverlayId = () =>
@@ -15,6 +16,7 @@ const createOverlayId = () =>
         : `ov_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
 const DRAG_THRESHOLD_PX = 6;
+const clampPct = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const PLACEHOLDER = 'Type something';
 
 interface StoryTextEditorProps {
@@ -132,6 +134,35 @@ const StoryTextEditor = ({ previewUrl, mediaType, crop, initialOverlays, onConfi
         if (selectedId) setSelectedId(null);
     };
 
+    // Tirador del borde derecho: cambia solo el ancho. El borde izquierdo queda fijo
+    // (el centro se mueve la mitad del cambio, porque la caja se centra con translate(-50%)).
+    const handleResizePointerDown = (id: string, e: React.PointerEvent) => {
+        const container = containerRef.current;
+        const overlay = overlays.find((o) => o.id === id);
+        const box = (e.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();
+        if (!container || !overlay || !box) return;
+
+        const rect = container.getBoundingClientRect();
+        const startWidth = overlay.width ?? (box.width / rect.width) * 100; // sin ancho manual, parte del ancho actual
+        const startLeft = overlay.x - startWidth / 2;
+        const startClientX = e.clientX;
+
+        const handleMove = (moveEvent: PointerEvent) => {
+            const dxPct = ((moveEvent.clientX - startClientX) / rect.width) * 100;
+            const width = clampPct(startWidth + dxPct, MIN_TEXT_WIDTH, MAX_TEXT_WIDTH);
+            const x = clampPct(startLeft + width / 2, width / 2, 100 - width / 2);
+            updateOverlay(id, { width, x });
+        };
+
+        const handleUp = () => {
+            window.removeEventListener('pointermove', handleMove);
+            window.removeEventListener('pointerup', handleUp);
+        };
+
+        window.addEventListener('pointermove', handleMove);
+        window.addEventListener('pointerup', handleUp);
+    };
+
     const handleDone = () => {
         onConfirm(overlays.filter((o) => o.text.trim()));
     };
@@ -166,6 +197,7 @@ const StoryTextEditor = ({ previewUrl, mediaType, crop, initialOverlays, onConfi
                         overlays={overlays.filter((o) => o.id !== editingId)}
                         selectedId={selectedId}
                         onPointerDownOverlay={handleOverlayPointerDown}
+                        onPointerDownResize={handleResizePointerDown}
                     />
 
                     {editingOverlay && (
@@ -173,7 +205,7 @@ const StoryTextEditor = ({ previewUrl, mediaType, crop, initialOverlays, onConfi
                         // textarea lo cubre, así las líneas se cortan exactamente igual al publicar.
                         <div
                             className={`absolute ${OVERLAY_TEXT_CLASS}`}
-                            style={{ ...getOverlayPositionStyle(editingOverlay), ...getOverlayTextStyle(editingOverlay) }}
+                            style={{ ...getOverlayPositionStyle(editingOverlay), ...getOverlayBoxStyle(editingOverlay), ...getOverlayTextStyle(editingOverlay) }}
                         >
                             <div aria-hidden className="invisible">
                                 {(editingOverlay.text || PLACEHOLDER) + '​'}
@@ -265,6 +297,16 @@ const StoryTextEditor = ({ previewUrl, mediaType, crop, initialOverlays, onConfi
                             />
                         ))}
                     </div>
+
+                    {!editingId && activeOverlay.width !== undefined && (
+                        <button
+                            type="button"
+                            onClick={() => updateOverlay(activeId, { width: undefined })}
+                            className="self-center text-blue-400 text-sm font-semibold"
+                        >
+                            Ajustar al texto
+                        </button>
+                    )}
 
                     {selectedId && !editingId && (
                         <button
