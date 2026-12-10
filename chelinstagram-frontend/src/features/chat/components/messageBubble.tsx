@@ -9,7 +9,7 @@ export type LocalMessage = Message & { tempId?: string; failed?: boolean; };
 const LONG_PRESS_MS = 450;
 const DOUBLE_TAP_MS = 300;
 const MOVE_TOLERANCE_PX = 10;
-// Deslizar a la derecha: el movimiento visual es ligero (SWIPE_VISUAL_MAX_PX); la réplica se activa por distancia real (SWIPE_REPLY_PX)
+// Gesto de réplica SOLO táctil: deslizar a la derecha. El movimiento visual es ligero; la réplica se activa por distancia real
 const SWIPE_REPLY_PX = 48;
 const SWIPE_VISUAL_MAX_PX = 8;
 
@@ -31,6 +31,7 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
     const pressStart = useRef({ x: 0, y: 0 });
     const longPressed = useRef(false);
     const swiping = useRef(false);
+    const swipeAllowed = useRef(false);
     const swipeDistance = useRef(0);
     const lastTap = useRef(0);
 
@@ -46,13 +47,22 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
         setPressing(false);
     };
 
+    const resetSwipe = () => {
+        swipeDistance.current = 0;
+        swiping.current = false;
+        setSwipeX(0);
+    };
+
     const handlePointerDown = (e: React.PointerEvent) => {
         if (!isInteractive) return;
-        // Captura el puntero: el gesto sigue aunque el mouse salga de la burbuja (mensajes angostos)
-        try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-            // Puntero no activo: el gesto sigue sin captura
+        // El arrastre para responder es exclusivo de táctil: con mouse la burbuja nunca se mueve
+        swipeAllowed.current = e.pointerType === 'touch';
+        if (swipeAllowed.current) {
+            try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+                // Puntero no activo: el gesto sigue sin captura
+            }
         }
         longPressed.current = false;
         swiping.current = false;
@@ -67,10 +77,8 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
     };
 
     const cancelPress = () => {
-        swipeDistance.current = 0;
+        resetSwipe();
         clearPress();
-        swiping.current = false;
-        setSwipeX(0);
     };
 
     const handlePointerMove = (e: React.PointerEvent) => {
@@ -83,6 +91,12 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
         const dy = e.clientY - pressStart.current.y;
         const absX = Math.abs(dx);
         const absY = Math.abs(dy);
+
+        // Con mouse solo cancelamos la pulsación larga si se mueve; nunca hay arrastre
+        if (!swipeAllowed.current) {
+            if (absX > MOVE_TOLERANCE_PX || absY > MOVE_TOLERANCE_PX) clearPress();
+            return;
+        }
 
         // Movimiento vertical: es un scroll del chat, no un gesto de la burbuja
         if (!swiping.current && absY > MOVE_TOLERANCE_PX && absY > absX) {
@@ -106,9 +120,7 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
         clearPress();
         if (swiping.current) {
             const shouldReply = swipeDistance.current >= SWIPE_REPLY_PX;
-            swipeDistance.current = 0;
-            swiping.current = false;
-            setSwipeX(0);
+            resetSwipe();
             if (shouldReply) {
                 navigator.vibrate?.(10);
                 onReply(message);
@@ -141,14 +153,14 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
                 onLostPointerCapture={cancelPress}
                 onContextMenu={handleContextMenu}
                 style={{ transform: `translateX(${swipeX}px)`, touchAction: 'pan-y' }}
-                className={`relative max-w-[75%] px-4 py-2 rounded-2xl select-none [-webkit-touch-callout:none] transition-transform ${swipeX === 0 ? 'duration-200' : 'duration-0'} ${isDeleted
+                className={`group relative max-w-[75%] px-4 py-2 rounded-2xl select-none [-webkit-touch-callout:none] transition-transform ${swipeX === 0 ? 'duration-200' : 'duration-0'} ${isDeleted
                     ? 'bg-transparent border border-zinc-200 dark:border-zinc-800 text-zinc-400'
                     : isMine
                         ? 'bg-blue-500 text-white rounded-br-sm'
                         : 'bg-zinc-100 dark:bg-zinc-800 text-black dark:text-white rounded-bl-sm'
                     }`}
             >
-                {/* Indicador de réplica: aparece a la izquierda conforme se desliza */}
+                {/* Indicador de réplica táctil: aparece a la izquierda conforme se desliza */}
                 {swipeX > 0 && (
                     <span
                         aria-hidden="true"
@@ -157,6 +169,24 @@ const MessageBubble = ({ message, isMine, currentUserId, showSeen, isSelected, o
                     >
                         <FontAwesomeIcon icon={faReply} />
                     </span>
+                )}
+
+                {/* Botón de réplica para escritorio: vive al costado de la burbuja y solo aparece al pasar el mouse por el mensaje (no la mueve) */}
+                {isInteractive && (
+                    <button
+                        type="button"
+                        aria-label="Responder"
+                        title="Responder"
+                        onPointerDown={e => e.stopPropagation()}
+                        onPointerUp={e => e.stopPropagation()}
+                        onClick={e => {
+                            e.stopPropagation();
+                            onReply(message);
+                        }}
+                        className={`absolute top-1/2 -translate-y-1/2 ${isMine ? '-left-9' : '-right-9'} hidden pointer-fine:flex items-center justify-center w-7 h-7 rounded-full text-zinc-400 hover:text-black hover:bg-zinc-100 dark:hover:text-white dark:hover:bg-zinc-800 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity`}
+                    >
+                        <FontAwesomeIcon icon={faReply} className="text-xs" />
+                    </button>
                 )}
 
                 {/* Capa de selección: aparece al mantener presionado y se queda mientras el menú está abierto */}

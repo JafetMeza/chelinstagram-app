@@ -28,12 +28,14 @@ const MessageActionsSheet = ({ message, isMine, currentUserId, onReact, onReply,
     };
 
     return (
+        // El overlay completo hace scroll: si la hoja no cabe, Eliminar sigue siendo alcanzable
         <div
-            className="fixed inset-0 z-100 flex items-end lg:items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 z-100 overflow-y-auto bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
             onClick={onClose}
         >
+            <div className="min-h-dvh flex items-end lg:items-center justify-center p-3">
             <div
-                className="w-full max-w-sm m-3 flex flex-col gap-3 animate-in slide-in-from-bottom-4 duration-200"
+                className="w-full max-w-sm flex flex-col gap-3 pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-4 duration-200"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Reacciones */}
@@ -79,6 +81,7 @@ const MessageActionsSheet = ({ message, isMine, currentUserId, onReact, onReply,
                         </>
                     )}
                 </div>
+            </div>
             </div>
         </div>
     );
