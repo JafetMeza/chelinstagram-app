@@ -55,12 +55,12 @@ const Layout = () => {
 
                 {/* 🟢 NEW: Story tray sits above the feed content, only on Home */}
                 {isHomeRoute && (
-                    <div className="w-full max-w-157.5 px-0 sm:px-4 lg:px-8 pt-2">
+                    <div className="w-full max-w-157.5 px-4 sm:px-4 lg:px-8 pt-2">
                         <StoryTray />
                     </div>
                 )}
 
-                <div className="w-full flex-1 flex flex-col max-w-157.5 p-0 sm:p-4 lg:p-8">
+                <div className="w-full flex-1 flex flex-col max-w-157.5 px-4 sm:p-4 lg:p-8">
                     <Outlet />
                 </div>
             </main>

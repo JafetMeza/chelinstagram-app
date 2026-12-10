@@ -194,7 +194,7 @@ const ProfileFeedPage = () => {
     return (
         <div className="flex flex-col w-full bg-white dark:bg-black min-h-screen">
             {/* Header Sticky */}
-            <div className="sticky top-0 z-40 bg-white/90 dark:bg-black/90 backdrop-blur-sm p-4 border-b dark:border-zinc-800 flex items-center gap-4">
+            <div className="sticky top-0 z-40 -mx-4 sm:mx-0 bg-white/90 dark:bg-black/90 backdrop-blur-sm p-4 border-b dark:border-zinc-800 flex items-center gap-4">
                 <button
                     onClick={() => navigate(-1)}
                     className="p-1 active:opacity-50 transition-transform active:scale-90"
@@ -208,7 +208,7 @@ const ProfileFeedPage = () => {
             </div>
 
             {/* Feed Area */}
-            <div className="flex flex-col w-full py-2 gap-6">
+            <div className="flex flex-col w-auto sm:w-full -mx-4 sm:mx-0 py-2 gap-6">
                 {/* Skeleton solo si Redux está vacío y cargando */}
                 {loading && persistedPosts.length === 0 && (
                     <><PostSkeleton /><PostSkeleton /></>
