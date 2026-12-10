@@ -2,13 +2,17 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { GetApi, PostApi } from "@/redux/middleware/httpMethod.mid";
-import { GetConversationsApi, GetFollowingApi, StartConversationApi, DeleteConversationApi } from "@/service/api.service";
+import { ClearConversationApi, DeleteConversationApi, GetConversationsApi, GetFollowingApi, StartConversationApi } from "@/service/api.service";
+import { ResponseStatus } from "@/service/helpers/serviceConstants";
 import { Conversation, SearchUser, Participant, Message } from "@/types/schema";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSearch, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faEllipsisVertical, faSearch } from '@fortawesome/free-solid-svg-icons';
 import BridgeWidget from "../components/bridgeWidget";
+import ChatSettingsSheet from "../components/chatSettingsSheet";
+import ClearChatModal from "../components/clearChatModal";
 import { ChatListSkeleton } from "../components/chatSkeleton";
 import { getAvatarSrc } from "@/helpers/imageUtils";
+import { ROUTES } from "@/routes";
 
 // 1. Importar el socket
 import { useSocket } from '@/components/context/socketContext';
@@ -29,8 +33,11 @@ const ChatList = () => {
     const [following, setFollowing] = useState<SearchUser[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
 
-    const [showDeleteModal, setShowDeleteModal] = useState(false);
-    const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
+    // Panel de ajustes de una conversación y confirmación de "Borrar chat"
+    const [selectedChat, setSelectedChat] = useState<Conversation | null>(null);
+    const [showSettings, setShowSettings] = useState(false);
+    const [showClearModal, setShowClearModal] = useState(false);
+    const [clearBusy, setClearBusy] = useState(false);
 
     const [typingConversations, setTypingConversations] = useState<Record<string, boolean>>({});
     const typingTimeouts = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -139,14 +146,6 @@ const ChatList = () => {
                 navigate(`/chat/${newChat.id}`, { state: { partner: partnerUser } });
             }
 
-            if (apiMethod === DeleteConversationApi.name) {
-                dispatch(GetApi([], GetConversationsApi));
-                const onDeleteConversion = () => {
-                    setShowDeleteModal(false);
-                    setSelectedConvId(null);
-                };
-                onDeleteConversion();
-            }
         }
     }, [ok, data, apiMethod, loading, currentUser?.id, navigate, dispatch]);
 
@@ -154,16 +153,33 @@ const ChatList = () => {
         dispatch(PostApi([recipientId], StartConversationApi));
     };
 
-    const openDeleteConfirm = (e: React.MouseEvent, id: string) => {
+    const openSettings = (e: React.MouseEvent, chat: Conversation) => {
         e.stopPropagation();
-        setSelectedConvId(id);
-        setShowDeleteModal(true);
+        setSelectedChat(chat);
+        setShowSettings(true);
     };
 
-    const confirmDelete = () => {
-        if (selectedConvId) {
-            dispatch(PostApi([selectedConvId], DeleteConversationApi));
-        }
+    // "Borrar solo para mí": el servidor oculta lo anterior; refrescamos la vista previa
+    const clearForMe = async () => {
+        if (!selectedChat?.id || clearBusy) return;
+        setClearBusy(true);
+        const result = await ClearConversationApi(selectedChat.id);
+        setClearBusy(false);
+        if (result.status !== ResponseStatus.OK) return;
+        setShowClearModal(false);
+        dispatch(GetApi([], GetConversationsApi));
+    };
+
+    // "Borrar para ambos": la conversación desaparece de la lista
+    const deleteForBoth = async () => {
+        if (!selectedChat?.id || clearBusy) return;
+        const id = selectedChat.id;
+        setClearBusy(true);
+        const result = await DeleteConversationApi(id);
+        setClearBusy(false);
+        if (result.status !== ResponseStatus.OK) return;
+        setShowClearModal(false);
+        setConversations(prev => prev.filter(c => c.id !== id));
     };
 
     const getPartner = (participants?: Participant[]) => {
@@ -253,12 +269,15 @@ const ChatList = () => {
                                             </p>
                                         )}
                                     </div>
-                                    {/* DELETE BUTTON */}
+                                    {/* AJUSTES: ver perfil y borrar chat. Siempre visible (no solo al pasar el mouse) */}
                                     <button
-                                        onClick={(e) => openDeleteConfirm(e, chat.id ?? "")}
-                                        className="opacity-0 group-hover:opacity-100 p-2 text-zinc-400 hover:text-red-500 transition-all"
+                                        type="button"
+                                        onClick={(e) => openSettings(e, chat)}
+                                        className="p-2 -mr-1 text-zinc-400 hover:text-black dark:hover:text-white transition-colors active:opacity-50"
+                                        title="Ajustes del chat"
+                                        aria-label="Ajustes del chat"
                                     >
-                                        <FontAwesomeIcon icon={faTrash} />
+                                        <FontAwesomeIcon icon={faEllipsisVertical} />
                                     </button>
                                 </div>
                             );
@@ -267,31 +286,33 @@ const ChatList = () => {
                 )}
             </div>
 
-            {/* DELETE CONFIRMATION MODAL */}
-            {showDeleteModal && (
-                <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
-                        <div className="p-6 text-center">
-                            <h3 className="text-lg font-bold mb-2">Delete Chat?</h3>
-                            <p className="text-sm text-zinc-500">This will permanently remove all messages for both participants.</p>
-                        </div>
-                        <div className="flex border-t dark:border-zinc-800">
-                            <button
-                                onClick={() => setShowDeleteModal(false)}
-                                className="flex-1 px-4 py-3 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={confirmDelete}
-                                className="flex-1 px-4 py-3 text-sm font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors border-l dark:border-zinc-800"
-                            >
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            {/* AJUSTES DEL CHAT: ver perfil y borrar */}
+            {showSettings && selectedChat && (
+                <ChatSettingsSheet
+                    partnerName={getPartner(selectedChat.participants)?.displayName || getPartner(selectedChat.participants)?.username || ''}
+                    onViewProfile={() => {
+                        const username = getPartner(selectedChat.participants)?.username;
+                        setShowSettings(false);
+                        if (username) navigate(ROUTES.PROFILE(username));
+                    }}
+                    onClearChat={() => {
+                        setShowSettings(false);
+                        setShowClearModal(true);
+                    }}
+                    onClose={() => setShowSettings(false)}
+                />
             )}
+
+            {/* CLEAR CHAT MODAL: borrar solo para mí o para ambos */}
+            {showClearModal && (
+                <ClearChatModal
+                    busy={clearBusy}
+                    onClearForMe={clearForMe}
+                    onDeleteForBoth={deleteForBoth}
+                    onCancel={() => setShowClearModal(false)}
+                />
+            )}
+
         </div>
     );
 };

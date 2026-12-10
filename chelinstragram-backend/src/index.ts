@@ -4,7 +4,7 @@ import swaggerUi from 'swagger-ui-express';
 import swaggerJsdoc from 'swagger-jsdoc';
 import { authenticateToken } from './middleware/authMiddleware';
 import { login, refresh } from './controllers/authController';
-import { deleteConversation, getConversation, getMessages, sendMessage, startConversation } from "./controllers/chatController";
+import { clearConversationForMe, deleteConversation, getConversation, getMessages, sendMessage, startConversation } from "./controllers/chatController";
 import multer from "multer";
 import { createPost, deletePost, getFeed, getUserPosts, updatePost } from "./controllers/feedController";
 import { addComment, getCommentsByPost, toggleLike } from "./controllers/interactionController";
@@ -25,6 +25,7 @@ import jwt from 'jsonwebtoken';
 import { handleSockets } from './sockets/socketHandler';
 import { subscribePush, unsubscribePush } from "./controllers/notificationController";
 import { assertAuthConfig, getJwtSecret } from './config/auth';
+import { startStoryCleanup } from "./helper/storyCleanup";
 
 assertAuthConfig();
 
@@ -171,6 +172,7 @@ app.get('/api/chat/conversations', authenticateToken, getConversation);
 app.post('/api/chat/messages', authenticateToken, sendMessage);
 app.post('/api/chat/start', authenticateToken, startConversation);
 app.delete('/api/chat/conversations/:conversationId', authenticateToken, deleteConversation);
+app.post('/api/chat/conversations/:conversationId/clear', authenticateToken, clearConversationForMe);
 
 // Post Routes
 app.post('/api/posts', authenticateToken, upload.single('media'), createPost);
@@ -224,4 +226,5 @@ server.listen(PORT, () => {
     console.log(`🚀 API: http://localhost:${PORT}`);
     console.log(`📖 Docs: http://localhost:${PORT}/api-docs`);
     console.log(`🔧 Mode: ${process.env.NODE_ENV || 'development'}`);
+    startStoryCleanup();
 });

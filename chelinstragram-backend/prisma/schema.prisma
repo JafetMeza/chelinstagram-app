@@ -158,6 +158,8 @@ model Participant {
   conversation   Conversation @relation(fields: [conversationId], references: [id])
   userId         String
   user           User         @relation(fields: [userId], references: [id])
+  // "Borrar chat" solo para mí: mensajes con createdAt <= clearedAt se ocultan para este participante
+  clearedAt      DateTime?
 
   @@unique([conversationId, userId])
 }

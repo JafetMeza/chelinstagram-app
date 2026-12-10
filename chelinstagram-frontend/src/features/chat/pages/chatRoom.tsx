@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAppSelector } from "@/redux/hooks";
-import { GetConversationsApi, GetMessagesApi } from "@/service/api.service";
+import { ClearConversationApi, DeleteConversationApi, GetConversationsApi, GetMessagesApi } from "@/service/api.service";
 import { ResponseStatus } from "@/service/helpers/serviceConstants";
 import type { User } from "@/types/schema";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronLeft, faPaperPlane, faInfoCircle, faPen, faReply, faXmark, faCheck } from '@fortawesome/free-solid-svg-icons';
+import { faChevronLeft, faPaperPlane, faEllipsisVertical, faPen, faReply, faXmark, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { getAvatarSrc } from "@/helpers/imageUtils";
 import { ROUTES } from "@/routes";
 import { useSocket } from '@/components/context/socketContext';
@@ -13,6 +13,8 @@ import { formatChatDate } from "../lib/chatHelper";
 import { ReactionType, toggleReaction } from "../lib/reactions";
 import MessageBubble, { LocalMessage } from "../components/messageBubble";
 import MessageActionsSheet from "../components/messageActionsSheet";
+import ChatSettingsSheet from "../components/chatSettingsSheet";
+import ClearChatModal from "../components/clearChatModal";
 import FingerprintOval from "@/features/fingerkiss/components/fingerprintOval";
 import { ChatHeaderSkeleton, MessagesSkeleton } from "../components/chatSkeleton";
 
@@ -60,8 +62,11 @@ const ChatRoom = () => {
     const isNearBottomRef = useRef(true);
 
     // --- ACCIONES SOBRE MENSAJES ---
-    const [readReceipts, setReadReceipts] = useState(false);
     const [actionTarget, setActionTarget] = useState<LocalMessage | null>(null);
+    // --- OPCIONES DEL CHAT: borrar para mí o para ambos ---
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [clearOpen, setClearOpen] = useState(false);
+    const [clearing, setClearing] = useState(false);
     const [editing, setEditing] = useState<LocalMessage | null>(null);
     const [replyTo, setReplyTo] = useState<LocalMessage | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<LocalMessage | null>(null);
@@ -107,7 +112,6 @@ const ChatRoom = () => {
         }
         setHasMore(!!page.meta?.hasMore);
         setNextCursor(page.meta?.nextCursor ?? null);
-        setReadReceipts(!!page.meta?.readReceipts);
         setIsLoadingOlder(false);
 
         // Si no sabemos con quién hablamos, lo sacamos de sus mensajes
@@ -230,7 +234,6 @@ const ChatRoom = () => {
 
         const handleMessagesRead = (payload: { conversationId: string; readerId: string; }) => {
             if (payload.conversationId !== conversationId || payload.readerId === currentUser?.id) return;
-            setReadReceipts(true);
             setMessages(prev => prev.map(m => m.senderId === currentUser?.id ? { ...m, isRead: true } : m));
         };
 
@@ -373,6 +376,30 @@ const ChatRoom = () => {
         if (textareaRef.current) textareaRef.current.style.height = 'auto';
     };
 
+    // "Borrar chat" solo para mí: el servidor oculta lo anterior; aquí vaciamos la vista
+    const clearForMe = async () => {
+        if (!conversationId || clearing) return;
+        setClearing(true);
+        const result = await ClearConversationApi(conversationId);
+        setClearing(false);
+        if (result.status !== ResponseStatus.OK) return;
+        setMessages([]);
+        setHasMore(false);
+        setNextCursor(null);
+        setClearOpen(false);
+    };
+
+    // "Borrar para ambos": elimina la conversación para las dos personas y regresa a la lista
+    const deleteForBoth = async () => {
+        if (!conversationId || clearing) return;
+        setClearing(true);
+        const result = await DeleteConversationApi(conversationId);
+        setClearing(false);
+        if (result.status !== ResponseStatus.OK) return;
+        setClearOpen(false);
+        navigate(ROUTES.CHAT_LIST, { replace: true });
+    };
+
     const confirmDelete = () => {
         if (!socket || !deleteTarget?.id) return;
         applyOptimistic(deleteTarget, { deletedAt: new Date().toISOString(), content: '', reactions: [] });
@@ -473,7 +500,20 @@ const ChatRoom = () => {
                         <FontAwesomeIcon icon={faChevronLeft} className="text-xl" />
                     </button>
                     {!partner ? <ChatHeaderSkeleton /> : (
-                    <div className="flex items-center gap-2">
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        title="Ver perfil"
+                        aria-label={`Ver perfil de ${partner?.displayName || partner?.username || ''}`}
+                        onClick={() => partner?.username && navigate(ROUTES.PROFILE(partner.username))}
+                        onKeyDown={e => {
+                            if ((e.key === 'Enter' || e.key === ' ') && partner?.username) {
+                                e.preventDefault();
+                                navigate(ROUTES.PROFILE(partner.username));
+                            }
+                        }}
+                        className="flex items-center gap-2 min-w-0 cursor-pointer active:opacity-60 transition-opacity"
+                    >
                         <img
                             src={getAvatarSrc(partner?.avatarUrl)}
                             className="w-8 h-8 rounded-full object-cover border dark:border-zinc-800"
@@ -509,11 +549,13 @@ const ChatRoom = () => {
                         <FingerprintOval className="w-[18px] h-6" />
                     </button>
                     <button
-                        onClick={() => partner?.username && navigate(ROUTES.PROFILE(partner.username))}
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
                         className="p-2 text-zinc-400 hover:text-black dark:hover:text-white transition-colors active:opacity-50"
-                        title="View Profile"
+                        title="Ajustes del chat"
+                        aria-label="Ajustes del chat"
                     >
-                        <FontAwesomeIcon icon={faInfoCircle} className="text-xl" />
+                        <FontAwesomeIcon icon={faEllipsisVertical} className="text-xl" />
                     </button>
                 </div>
             </div>
@@ -577,7 +619,7 @@ const ChatRoom = () => {
                                 message={msg}
                                 isMine={isMine}
                                 currentUserId={currentUser?.id}
-                                showSeen={readReceipts && index === lastOwnIndex && !!msg.isRead && !msg.deletedAt}
+                                showSeen={index === lastOwnIndex && !!msg.isRead && !msg.deletedAt}
                                 isSelected={!!actionTarget?.id && actionTarget.id === msg.id}
                                 onOpenActions={setActionTarget}
                                 onDoubleTap={(target) => handleReact(target, 'heart')}
@@ -657,6 +699,32 @@ const ChatRoom = () => {
                         setActionTarget(null);
                     }}
                     onClose={() => setActionTarget(null)}
+                />
+            )}
+
+            {/* AJUSTES DEL CHAT: ver perfil y borrar */}
+            {settingsOpen && (
+                <ChatSettingsSheet
+                    partnerName={partner?.displayName || partner?.username || ''}
+                    onViewProfile={() => {
+                        setSettingsOpen(false);
+                        if (partner?.username) navigate(ROUTES.PROFILE(partner.username));
+                    }}
+                    onClearChat={() => {
+                        setSettingsOpen(false);
+                        setClearOpen(true);
+                    }}
+                    onClose={() => setSettingsOpen(false)}
+                />
+            )}
+
+            {/* CLEAR CHAT MODAL: elegir si se borra solo para mí o para ambos */}
+            {clearOpen && (
+                <ClearChatModal
+                    busy={clearing}
+                    onClearForMe={clearForMe}
+                    onDeleteForBoth={deleteForBoth}
+                    onCancel={() => setClearOpen(false)}
                 />
             )}
 

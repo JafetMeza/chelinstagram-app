@@ -63,6 +63,9 @@ export const GetMessagesApi = async (conversationId: string, query?: string): Pr
 export const StartConversationApi = async (recipientId: string): Promise<ApiResponse<Conversation>> =>
     await fetchMethod<Conversation>(API_ROUTES.CHAT.START, RequestType.POST, { recipientId });
 
+export const ClearConversationApi = async (conversationId: string): Promise<ApiResponse<void>> =>
+    await fetchMethod<void>(API_ROUTES.CHAT.CLEAR(conversationId), RequestType.POST);
+
 export const DeleteConversationApi = async (conversationId: string): Promise<ApiResponse<void>> =>
     await fetchMethod<void>(API_ROUTES.CHAT.CHAT_ROOM(conversationId), RequestType.DELETE);
 
