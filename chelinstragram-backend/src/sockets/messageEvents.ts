@@ -1,7 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import { prisma } from '../config/database';
 import { isReactionType } from '../config/chat';
-import { markConversationRead, messageInclude, serializeMessage } from '../helper/chatHelper';
+import { markConversationRead, messageInclude, serializeMessage, toReceiptSettings } from '../helper/chatHelper';
 import { userRoom } from './presence';
 
 type ActionError = { messageId?: string; error: string; };
@@ -40,13 +40,13 @@ export const registerMessageEvents = (io: Server, socket: Socket, currentUserId:
 
     const broadcastUpdate = async (loaded: LoadedMessage) => {
         const participants = loaded.conversation.participants;
-        const readReceipts = participants.every(p => p.user.readReceiptsEnabled);
+        const receipts = toReceiptSettings(participants);
         const message = await prisma.message.findUniqueOrThrow({
             where: { id: loaded.id },
             include: messageInclude
         });
         io.to(participants.map(p => userRoom(p.userId)))
-            .emit('message_updated', serializeMessage(message, readReceipts));
+            .emit('message_updated', serializeMessage(message, receipts));
     };
 
     socket.on('edit_message', async (data) => {
@@ -140,9 +140,10 @@ export const registerMessageEvents = (io: Server, socket: Socket, currentUserId:
             if (!participants.some(p => p.userId === currentUserId)) return;
 
             const changed = await markConversationRead(conversationId, currentUserId);
-            const readReceipts = participants.every(p => p.user.readReceiptsEnabled);
+            const receipts = toReceiptSettings(participants);
 
-            if (changed > 0 && readReceipts) {
+            // Mi "visto" solo se comparte si lo tengo activado
+            if (changed > 0 && receipts[currentUserId]) {
                 const otherRooms = participants
                     .filter(p => p.userId !== currentUserId)
                     .map(p => userRoom(p.userId));

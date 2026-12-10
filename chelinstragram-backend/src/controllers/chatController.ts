@@ -3,11 +3,13 @@ import { prisma } from '../config/database';
 import { AuthRequest } from '../middleware/authMiddleware';
 import { MAX_MESSAGES_PAGE_SIZE } from '../config/chat';
 import {
-    areReadReceiptsEnabled,
+    getClearedAt,
     getConversationParticipantIds,
+    getReceiptSettings,
     isValidReplyTarget,
     markConversationRead,
     messageInclude,
+    publicParticipants,
     serializeMessage
 } from '../helper/chatHelper';
 import { emitToUsers } from '../sockets/socketHandler';
@@ -81,12 +83,16 @@ export const getMessages = async (req: AuthRequest, res: Response) => {
             return res.status(403).json({ error: 'You are not a participant of this conversation' });
         }
 
-        const readReceipts = await areReadReceiptsEnabled(conversationId);
+        const receipts = await getReceiptSettings(conversationId);
+        // Si borré el chat para mí, solo veo los mensajes posteriores a ese momento
+        const clearedAt = await getClearedAt(conversationId, currentUserId);
+        const visibleFrom = clearedAt ? { createdAt: { gt: clearedAt } } : {};
 
         // Marcamos como leídos al abrir el chat (solo en la primera página)
         if (!cursor) {
             const changed = await markConversationRead(conversationId, currentUserId);
-            if (changed > 0 && readReceipts) {
+            // Mi "visto" solo se comparte si lo tengo activado
+            if (changed > 0 && receipts[currentUserId]) {
                 const otherIds = (await getConversationParticipantIds(conversationId)).filter(id => id !== currentUserId);
                 emitToUsers(otherIds, 'messages_read', { conversationId, readerId: currentUserId });
             }
@@ -94,16 +100,16 @@ export const getMessages = async (req: AuthRequest, res: Response) => {
 
         if (!limit) {
             const messages = await prisma.message.findMany({
-                where: { conversationId },
+                where: { conversationId, ...visibleFrom },
                 include: messageInclude,
                 orderBy: { createdAt: 'asc' }
             });
-            return res.json(messages.map(m => serializeMessage(m, readReceipts)));
+            return res.json(messages.map(m => serializeMessage(m, receipts)));
         }
 
         // Página más reciente primero; pedimos uno extra para saber si hay más
         const page = await prisma.message.findMany({
-            where: { conversationId },
+            where: { conversationId, ...visibleFrom },
             include: messageInclude,
             orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             take: limit + 1,
@@ -114,12 +120,11 @@ export const getMessages = async (req: AuthRequest, res: Response) => {
         const messages = page.slice(0, limit).reverse();
 
         res.json({
-            data: messages.map(m => serializeMessage(m, readReceipts)),
+            data: messages.map(m => serializeMessage(m, receipts)),
             meta: {
                 cursor,
                 nextCursor: hasMore ? messages[0]?.id ?? null : null,
-                hasMore,
-                readReceipts
+                hasMore
             }
         });
     } catch (error) {
@@ -180,11 +185,17 @@ export const getConversation = async (req: AuthRequest, res: Response) => {
             }
         });
 
-        // Never leak the content of a deleted message through the preview
-        res.json(conversations.map(c => ({
-            ...c,
-            messages: c.messages.map(m => ({ ...m, content: m.deletedAt ? '' : m.content }))
-        })));
+        res.json(conversations.map(c => {
+            // La vista previa no muestra mensajes anteriores a mi "Borrar chat"
+            const myClearedAt = c.participants.find(p => p.userId === userId)?.clearedAt ?? null;
+            const latest = c.messages.filter(m => !myClearedAt || m.createdAt > myClearedAt);
+            return {
+                ...c,
+                participants: publicParticipants(c.participants),
+                // Never leak the content of a deleted message through the preview
+                messages: latest.map(m => ({ ...m, content: m.deletedAt ? '' : m.content }))
+            };
+        }));
     } catch (error) {
         console.error('Inbox error:', error);
         res.status(500).json({ error: 'Failed to fetch conversations' });
@@ -343,7 +354,12 @@ export const startConversation = async (req: AuthRequest, res: Response) => {
             });
         }
 
-        res.status(200).json(conversation);
+        const myClearedAt = conversation.participants.find(p => p.userId === userId)?.clearedAt ?? null;
+        res.status(200).json({
+            ...conversation,
+            participants: publicParticipants(conversation.participants),
+            messages: conversation.messages.filter(m => !myClearedAt || m.createdAt > myClearedAt)
+        });
     } catch (error) {
         console.error('Start conversation error:', error);
         res.status(500).json({ error: 'Failed to start conversation' });
@@ -407,3 +423,50 @@ export const deleteConversation = async (req: AuthRequest, res: Response) => {
     }
 };
 
+
+/**
+ * @openapi
+ * /api/chat/conversations/{conversationId}/clear:
+ *  post:
+ *    summary: Clear the conversation only for the current user ("Borrar chat" para mí)
+ *    description: >
+ *      Hides every message sent up to now for the current user. The other participant keeps
+ *      the full history. New messages still appear normally.
+ *    tags:
+ *      - Chat
+ *    security:
+ *      - bearerAuth: []
+ *    parameters:
+ *      - name: conversationId
+ *        in: path
+ *        required: true
+ *        schema:
+ *          type: string
+ *    responses:
+ *      200:
+ *        description: Conversation cleared for the current user
+ *      401:
+ *        description: Unauthorized
+ *      403:
+ *        description: Not a participant of this conversation
+ *      500:
+ *        description: Failed to clear the conversation
+ */
+export const clearConversationForMe = async (req: AuthRequest, res: Response) => {
+    const { userId } = req.user!;
+    const conversationId = req.params.conversationId as string;
+
+    try {
+        const { count } = await prisma.participant.updateMany({
+            where: { conversationId, userId },
+            data: { clearedAt: new Date() }
+        });
+        if (count === 0) {
+            return res.status(403).json({ error: 'You are not a participant of this conversation' });
+        }
+        res.status(200).json({ message: 'Conversation cleared for you' });
+    } catch (error) {
+        console.error('Clear conversation error:', error);
+        res.status(500).json({ error: 'Failed to clear conversation' });
+    }
+};
