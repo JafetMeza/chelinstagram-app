@@ -5,7 +5,7 @@ import { ClearConversationApi, DeleteConversationApi, GetConversationsApi, GetMe
 import { ResponseStatus } from "@/service/helpers/serviceConstants";
 import type { User } from "@/types/schema";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronLeft, faPaperPlane, faInfoCircle, faEllipsisVertical, faPen, faReply, faXmark, faCheck } from '@fortawesome/free-solid-svg-icons';
+import { faChevronLeft, faPaperPlane, faEllipsisVertical, faPen, faReply, faXmark, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { getAvatarSrc } from "@/helpers/imageUtils";
 import { ROUTES } from "@/routes";
 import { useSocket } from '@/components/context/socketContext';
@@ -534,13 +534,6 @@ const ChatRoom = () => {
                         aria-label="Fingerkiss"
                     >
                         <FingerprintOval className="w-[18px] h-6" />
-                    </button>
-                    <button
-                        onClick={() => partner?.username && navigate(ROUTES.PROFILE(partner.username))}
-                        className="p-2 text-zinc-400 hover:text-black dark:hover:text-white transition-colors active:opacity-50"
-                        title="View Profile"
-                    >
-                        <FontAwesomeIcon icon={faInfoCircle} className="text-xl" />
                     </button>
                     <button
                         type="button"
