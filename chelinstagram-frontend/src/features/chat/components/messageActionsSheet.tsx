@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCopy, faPen, faReply, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { REACTIONS, ReactionType } from "../lib/reactions";
@@ -27,7 +28,8 @@ const MessageActionsSheet = ({ message, isMine, currentUserId, onReact, onReply,
         onClose();
     };
 
-    return (
+    // Portal a body: la sala del chat crea su propio contexto de apilamiento (z-20), y la barra de navegación (z-50) tapaba "Eliminar"
+    return createPortal(
         // El overlay completo hace scroll: si la hoja no cabe, Eliminar sigue siendo alcanzable
         <div
             className="fixed inset-0 z-100 overflow-y-auto bg-black/50 backdrop-blur-sm animate-in fade-in duration-150"
@@ -84,7 +86,7 @@ const MessageActionsSheet = ({ message, isMine, currentUserId, onReact, onReply,
             </div>
             </div>
         </div>
-    );
+    , document.body);
 };
 
 export default MessageActionsSheet;
