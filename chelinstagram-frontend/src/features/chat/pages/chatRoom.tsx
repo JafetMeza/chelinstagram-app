@@ -500,7 +500,20 @@ const ChatRoom = () => {
                         <FontAwesomeIcon icon={faChevronLeft} className="text-xl" />
                     </button>
                     {!partner ? <ChatHeaderSkeleton /> : (
-                    <div className="flex items-center gap-2">
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        title="Ver perfil"
+                        aria-label={`Ver perfil de ${partner?.displayName || partner?.username || ''}`}
+                        onClick={() => partner?.username && navigate(ROUTES.PROFILE(partner.username))}
+                        onKeyDown={e => {
+                            if ((e.key === 'Enter' || e.key === ' ') && partner?.username) {
+                                e.preventDefault();
+                                navigate(ROUTES.PROFILE(partner.username));
+                            }
+                        }}
+                        className="flex items-center gap-2 min-w-0 cursor-pointer active:opacity-60 transition-opacity"
+                    >
                         <img
                             src={getAvatarSrc(partner?.avatarUrl)}
                             className="w-8 h-8 rounded-full object-cover border dark:border-zinc-800"
