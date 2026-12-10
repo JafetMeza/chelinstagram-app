@@ -267,7 +267,7 @@ const Settings = () => {
                                 <div className="flex flex-col">
                                     <span className="font-bold text-sm">Confirmación de lectura</span>
                                     <span className="text-xs text-zinc-500">
-                                        Muestra "Visto" en el chat. Si lo desactivas, tampoco verás cuándo leen tus mensajes.
+                                        Las personas que te escriben verán "Visto" cuando leas sus mensajes. Tú solo verás "Visto" en tus mensajes si la otra persona también lo tiene activado.
                                     </span>
                                 </div>
                             </div>

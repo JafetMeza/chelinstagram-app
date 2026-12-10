@@ -36,6 +36,7 @@ export const API_ROUTES = {
         MESSAGES: `${UrlHost}/chat/messages`,
         START: `${UrlHost}/chat/start`,
         CHAT_ROOM: (conversationId: string) => `${API_ROUTES.CHAT.CONVERSATIONS}/${conversationId}`,
+        CLEAR: (conversationId: string) => `${API_ROUTES.CHAT.CONVERSATIONS}/${conversationId}/clear`,
     },
 
     // Users

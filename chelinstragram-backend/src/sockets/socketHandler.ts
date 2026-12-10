@@ -1,7 +1,7 @@
 import { Server, Socket } from 'socket.io';
 import { prisma } from "../config/database";
 import { sendPushToUser } from '../controllers/notificationController';
-import { isValidReplyTarget, messageInclude, serializeMessage } from '../helper/chatHelper';
+import { isValidReplyTarget, messageInclude, serializeMessage, toReceiptSettings } from '../helper/chatHelper';
 import { addUserSocket, getOnlineUserIds, isUserOnline, removeUserSocket, userRoom } from './presence';
 import { registerMessageEvents } from './messageEvents';
 import { registerFingerkissEvents } from './fingerkissEvents';
@@ -88,8 +88,7 @@ export const handleSockets = (io: Server) => {
                     })
                 ]);
 
-                const readReceipts = conversation.participants.every(p => p.user.readReceiptsEnabled);
-                const savedMessage = serializeMessage(createdMessage, readReceipts);
+                const savedMessage = serializeMessage(createdMessage, toReceiptSettings(conversation.participants));
 
                 const receiverIds = conversation.participants
                     .map(p => p.userId)

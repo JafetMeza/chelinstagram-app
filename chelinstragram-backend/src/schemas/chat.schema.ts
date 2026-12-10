@@ -19,7 +19,7 @@ export const chatSchemas = {
             sender: { $ref: '#/components/schemas/User' },
             editedAt: { type: 'string', format: 'date-time', nullable: true },
             deletedAt: { type: 'string', format: 'date-time', nullable: true, description: 'If set, content is empty' },
-            isRead: { type: 'boolean', description: 'Only present when both participants enabled read receipts' },
+            isRead: { type: 'boolean', description: 'Only present when the other participant enabled read receipts' },
             replyToId: { type: 'string', nullable: true, description: 'ID del mensaje al que responde (misma conversación)' },
             replyTo: {
                 type: 'object',
@@ -58,8 +58,7 @@ export const chatSchemas = {
                 properties: {
                     cursor: { type: 'string', nullable: true, description: 'Cursor sent in the request' },
                     nextCursor: { type: 'string', nullable: true, description: 'Cursor to load older messages' },
-                    hasMore: { type: 'boolean' },
-                    readReceipts: { type: 'boolean', description: 'True when both participants enabled read receipts' }
+                    hasMore: { type: "boolean" }
                 }
             }
         }

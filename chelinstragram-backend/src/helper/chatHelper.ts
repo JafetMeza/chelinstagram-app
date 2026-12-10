@@ -37,21 +37,36 @@ const serializeReplyTo = (replyTo: ReplyPreview | null | undefined) => {
     return { ...replyTo, content: isDeleted ? '' : replyTo.content };
 };
 
+// userId -> tiene activado el "visto" (cada persona decide por sí misma)
+export type ReceiptSettings = Record<string, boolean>;
+
+export const toReceiptSettings = (
+    participants: { userId: string; user: { readReceiptsEnabled: boolean; }; }[]
+): ReceiptSettings =>
+    Object.fromEntries(participants.map(p => [p.userId, p.user.readReceiptsEnabled]));
+
 /**
  * Formato público de un mensaje:
  * - Un mensaje borrado nunca expone su contenido ni sus reacciones.
- * - `isRead` solo se expone si ambos participantes tienen activado el "visto".
+ * - `isRead` solo se expone si la persona que LEYÓ el mensaje tiene activado el "visto".
+ *   Así el remitente ve "Visto" únicamente cuando el otro decidió compartirlo.
  */
-export const serializeMessage = (message: MessageWithRelations, readReceipts: boolean) => {
+export const serializeMessage = (message: MessageWithRelations, receipts: ReceiptSettings) => {
     const isDeleted = !!message.deletedAt;
+    const readers = Object.keys(receipts).filter(id => id !== message.senderId);
+    const readerShares = readers.length > 0 && readers.every(id => receipts[id]);
     return {
         ...message,
         content: isDeleted ? '' : message.content,
         reactions: isDeleted ? [] : (message.reactions ?? []),
         replyTo: serializeReplyTo(message.replyTo),
-        isRead: readReceipts ? message.isRead : undefined,
+        isRead: readerShares ? message.isRead : undefined,
     };
 };
+
+// Quita `clearedAt` de los participantes: es privado de cada usuario
+export const publicParticipants = <T extends { clearedAt?: unknown; }>(participants: T[]) =>
+    participants.map(({ clearedAt, ...rest }) => rest);
 
 export const getConversationParticipantIds = async (conversationId: string) => {
     const participants = await prisma.participant.findMany({
@@ -61,13 +76,21 @@ export const getConversationParticipantIds = async (conversationId: string) => {
     return participants.map(p => p.userId);
 };
 
-// Regla recíproca: el "visto" solo funciona si todos los participantes lo tienen activado
-export const areReadReceiptsEnabled = async (conversationId: string) => {
+export const getReceiptSettings = async (conversationId: string): Promise<ReceiptSettings> => {
     const participants = await prisma.participant.findMany({
         where: { conversationId },
-        select: { user: { select: { readReceiptsEnabled: true } } }
+        select: { userId: true, user: { select: { readReceiptsEnabled: true } } }
     });
-    return participants.length > 0 && participants.every(p => p.user.readReceiptsEnabled);
+    return toReceiptSettings(participants);
+};
+
+// Momento desde el que este usuario ve la conversación ("Borrar chat" solo para mí)
+export const getClearedAt = async (conversationId: string, userId: string) => {
+    const participant = await prisma.participant.findUnique({
+        where: { conversationId_userId: { conversationId, userId } },
+        select: { clearedAt: true }
+    });
+    return participant?.clearedAt ?? null;
 };
 
 // Una réplica solo puede citar un mensaje de la MISMA conversación (evita filtrar contenido ajeno)
