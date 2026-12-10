@@ -171,7 +171,7 @@ const Settings = () => {
 
     return (
         <div className="flex flex-col h-full bg-zinc-50 dark:bg-black text-black dark:text-white">
-            <div className="flex items-center p-4 border-b dark:border-zinc-800 bg-white dark:bg-black sticky top-0 z-10">
+            <div className="flex items-center p-4 -mx-4 sm:mx-0 border-b dark:border-zinc-800 bg-white dark:bg-black sticky top-0 z-10">
                 <button onClick={() => navigate(-1)} className="p-2 -ml-2 active:opacity-50">
                     <FontAwesomeIcon icon={faChevronLeft} className="text-xl" />
                 </button>

@@ -52,7 +52,7 @@ const Search = () => {
     return (
         <div className="flex flex-col h-full bg-white dark:bg-black text-black dark:text-white">
             {/* Search Input */}
-            <div className="p-4 sticky top-0 bg-white dark:bg-black z-10">
+            <div className="p-4 -mx-4 sm:mx-0 sticky top-0 bg-white dark:bg-black z-10">
                 <div className="relative flex items-center">
                     <FontAwesomeIcon icon={faSearch} className="absolute left-3 text-gray-500 text-sm" />
                     <input

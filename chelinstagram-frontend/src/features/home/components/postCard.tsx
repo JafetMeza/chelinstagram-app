@@ -106,13 +106,13 @@ const PostCard = ({
         <div className="relative w-full bg-white dark:bg-black border-b border-gray-200 dark:border-zinc-800 pb-4 mb-4 overflow-hidden">
 
             {post.isPinned && (
-                <div className="flex items-center gap-2 px-3 pt-2 text-zinc-400">
+                <div className="flex items-center gap-2 px-4 sm:px-3 pt-2 text-zinc-400">
                     <FontAwesomeIcon icon={faThumbtack} className="text-[10px] -rotate-45" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Pinned Chelfie</span>
                 </div>
             )}
 
-            <div className="flex items-center justify-between p-3">
+            <div className="flex items-center justify-between px-4 py-3 sm:p-3">
                 <div className="flex items-center gap-3">
                     <button type="button" onClick={handleProfileClick} className="active:opacity-60 transition-opacity shrink-0">
                         <img
@@ -221,7 +221,7 @@ const PostCard = ({
                 ))}
             </div>
 
-            <div className="flex items-center justify-between px-1 py-3 text-black dark:text-white w-full">
+            <div className="flex items-center justify-between px-4 sm:px-1 py-3 text-black dark:text-white w-full">
                 <div className="flex gap-4 text-2xl">
                     <LikeButton isLiked={isLiked} likeKey={likeKey} unlikeKey={unlikeKey} onClick={handleLikeButton} />
 
@@ -253,7 +253,7 @@ const PostCard = ({
                 </time>
             </div>
 
-            <div className="px-1 text-black dark:text-white">
+            <div className="px-4 sm:px-1 text-black dark:text-white">
                 <p className="font-bold text-sm mb-1"><AnimatedLikeCount count={post.likesCount ?? 0} direction={countDirection} /> likes</p>
                 <div className="text-sm">
                     <span className="font-bold mr-2">{post.author?.displayName || post.author?.username}</span>
