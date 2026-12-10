@@ -13,6 +13,7 @@ export interface TextOverlay {
     bold: boolean;
     italic: boolean;
     underline: boolean;
+    width?: number; // ancho manual de la caja, en % del lienzo; ausente = se ajusta al texto
 }
 
 export const STORY_FONTS: { id: StoryFont; label: string; family: string; }[] = [
@@ -35,6 +36,8 @@ export const MAX_TEXT_LENGTH = 300;
 export const MIN_FONT_SIZE = 4;
 export const MAX_FONT_SIZE = 20;
 export const DEFAULT_FONT_SIZE = 8;
+export const MIN_TEXT_WIDTH = 10;
+export const MAX_TEXT_WIDTH = 100;
 
 // Recorte cuadrado que el VideoEditor eligió, en píxeles del video original
 export interface MediaCrop {

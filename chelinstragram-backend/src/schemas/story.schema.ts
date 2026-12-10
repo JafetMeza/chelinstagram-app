@@ -14,7 +14,8 @@ export const storySchemas = {
             font: { type: 'string', enum: ['classic', 'serif', 'script', 'hand', 'typewriter', 'display', 'rounded'] },
             bold: { type: 'boolean' },
             italic: { type: 'boolean' },
-            underline: { type: 'boolean' }
+            underline: { type: 'boolean' },
+            width: { type: 'number', minimum: 10, maximum: 100, description: 'Ancho manual en % del lienzo; ausente = se ajusta al texto' }
         }
     },
 

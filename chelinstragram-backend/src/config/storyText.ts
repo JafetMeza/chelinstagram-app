@@ -8,6 +8,9 @@ export const MAX_TEXT_OVERLAYS = 10;
 export const MAX_TEXT_LENGTH = 300;
 export const MIN_FONT_SIZE = 4;
 export const MAX_FONT_SIZE = 20;
+// Ancho manual de la caja, en % del lienzo. Sin ancho = la caja se ajusta al texto.
+export const MIN_TEXT_WIDTH = 10;
+export const MAX_TEXT_WIDTH = 100;
 
 export type StoryTextOverlay = {
     id: string;
@@ -21,6 +24,7 @@ export type StoryTextOverlay = {
     bold: boolean;
     italic: boolean;
     underline: boolean;
+    width?: number;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -49,6 +53,8 @@ export const parseTextOverlays = (raw: unknown): StoryTextOverlay[] => {
         const text = typeof o.text === 'string' ? o.text.slice(0, MAX_TEXT_LENGTH) : '';
         if (!text.trim() || !isFiniteNumber(o.x) || !isFiniteNumber(o.y) || !isFiniteNumber(o.fontSize)) continue;
 
+        const width = isFiniteNumber(o.width) ? clamp(o.width, MIN_TEXT_WIDTH, MAX_TEXT_WIDTH) : undefined;
+
         overlays.push({
             id: typeof o.id === 'string' ? o.id.slice(0, 64) : `${overlays.length}`,
             text,
@@ -61,6 +67,7 @@ export const parseTextOverlays = (raw: unknown): StoryTextOverlay[] => {
             bold: o.bold === true,
             italic: o.italic === true,
             underline: o.underline === true,
+            ...(width !== undefined && { width }),
         });
     }
     return overlays;
