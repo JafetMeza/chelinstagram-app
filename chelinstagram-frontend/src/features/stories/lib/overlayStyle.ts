@@ -18,7 +18,12 @@ export const getOverlayTextStyle = (o: TextOverlay): React.CSSProperties => ({
     textShadow: '0 1px 3px rgba(0,0,0,0.6)',
 });
 
-export const getOverlayPositionStyle = (o: Pick<TextOverlay, 'x' | 'y'>): React.CSSProperties => ({
+// Con ancho manual la caja toma ese ancho (en % del lienzo) y el texto se corta dentro de ella.
+// Va en la caja, no en getOverlayTextStyle: el textarea del editor llena la caja y no debe repetirlo.
+export const getOverlayBoxStyle = (o: Pick<TextOverlay, 'width'>): React.CSSProperties =>
+    o.width !== undefined ? { width: `${o.width}%`, maxWidth: 'none' } : {};
+
+export const getOverlayPositionStyle =(o: Pick<TextOverlay, 'x' | 'y'>): React.CSSProperties => ({
     left: `${o.x}%`,
     top: `${o.y}%`,
     transform: 'translate(-50%, -50%)',
