@@ -5,7 +5,7 @@ import { ClearConversationApi, DeleteConversationApi, GetConversationsApi, GetMe
 import { ResponseStatus } from "@/service/helpers/serviceConstants";
 import type { User } from "@/types/schema";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faChevronLeft, faPaperPlane, faInfoCircle, faEllipsisVertical, faPen, faReply, faXmark, faCheck, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faChevronLeft, faPaperPlane, faInfoCircle, faEllipsisVertical, faPen, faReply, faXmark, faCheck } from '@fortawesome/free-solid-svg-icons';
 import { getAvatarSrc } from "@/helpers/imageUtils";
 import { ROUTES } from "@/routes";
 import { useSocket } from '@/components/context/socketContext';
@@ -13,6 +13,8 @@ import { formatChatDate } from "../lib/chatHelper";
 import { ReactionType, toggleReaction } from "../lib/reactions";
 import MessageBubble, { LocalMessage } from "../components/messageBubble";
 import MessageActionsSheet from "../components/messageActionsSheet";
+import ChatSettingsSheet from "../components/chatSettingsSheet";
+import ClearChatModal from "../components/clearChatModal";
 import FingerprintOval from "@/features/fingerkiss/components/fingerprintOval";
 import { ChatHeaderSkeleton, MessagesSkeleton } from "../components/chatSkeleton";
 
@@ -62,7 +64,7 @@ const ChatRoom = () => {
     // --- ACCIONES SOBRE MENSAJES ---
     const [actionTarget, setActionTarget] = useState<LocalMessage | null>(null);
     // --- OPCIONES DEL CHAT: borrar para mí o para ambos ---
-    const [menuOpen, setMenuOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const [clearOpen, setClearOpen] = useState(false);
     const [clearing, setClearing] = useState(false);
     const [editing, setEditing] = useState<LocalMessage | null>(null);
@@ -540,36 +542,15 @@ const ChatRoom = () => {
                     >
                         <FontAwesomeIcon icon={faInfoCircle} className="text-xl" />
                     </button>
-                    <div className="relative">
-                        <button
-                            type="button"
-                            onClick={() => setMenuOpen(open => !open)}
-                            className="p-2 text-zinc-400 hover:text-black dark:hover:text-white transition-colors active:opacity-50"
-                            title="Opciones del chat"
-                            aria-label="Opciones del chat"
-                            aria-expanded={menuOpen}
-                        >
-                            <FontAwesomeIcon icon={faEllipsisVertical} className="text-xl" />
-                        </button>
-                        {menuOpen && (
-                            <>
-                                <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                                <div className="absolute right-0 top-full mt-1 z-50 w-48 rounded-xl overflow-hidden bg-white dark:bg-zinc-900 border dark:border-zinc-800 shadow-2xl">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setMenuOpen(false);
-                                            setClearOpen(true);
-                                        }}
-                                        className="w-full flex items-center justify-between px-4 py-3 text-sm font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
-                                    >
-                                        Borrar chat
-                                        <FontAwesomeIcon icon={faTrash} />
-                                    </button>
-                                </div>
-                            </>
-                        )}
-                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
+                        className="p-2 text-zinc-400 hover:text-black dark:hover:text-white transition-colors active:opacity-50"
+                        title="Ajustes del chat"
+                        aria-label="Ajustes del chat"
+                    >
+                        <FontAwesomeIcon icon={faEllipsisVertical} className="text-xl" />
+                    </button>
                 </div>
             </div>
 
@@ -715,42 +696,30 @@ const ChatRoom = () => {
                 />
             )}
 
+            {/* AJUSTES DEL CHAT: ver perfil y borrar */}
+            {settingsOpen && (
+                <ChatSettingsSheet
+                    partnerName={partner?.displayName || partner?.username || ''}
+                    onViewProfile={() => {
+                        setSettingsOpen(false);
+                        if (partner?.username) navigate(ROUTES.PROFILE(partner.username));
+                    }}
+                    onClearChat={() => {
+                        setSettingsOpen(false);
+                        setClearOpen(true);
+                    }}
+                    onClose={() => setSettingsOpen(false)}
+                />
+            )}
+
             {/* CLEAR CHAT MODAL: elegir si se borra solo para mí o para ambos */}
             {clearOpen && (
-                <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="bg-white dark:bg-zinc-900 w-full max-w-xs rounded-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200">
-                        <div className="p-6 text-center">
-                            <h3 className="text-lg font-bold mb-2">¿Borrar chat?</h3>
-                            <p className="text-sm text-zinc-500">Elige cómo quieres borrarlo. Los mensajes nuevos seguirán apareciendo.</p>
-                        </div>
-                        <div className="flex flex-col border-t dark:border-zinc-800">
-                            <button
-                                type="button"
-                                onClick={clearForMe}
-                                disabled={clearing}
-                                className="px-4 py-3 text-sm font-medium border-b dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
-                            >
-                                Borrar solo para mí
-                            </button>
-                            <button
-                                type="button"
-                                onClick={deleteForBoth}
-                                disabled={clearing}
-                                className="px-4 py-3 text-sm font-bold text-red-500 border-b dark:border-zinc-800 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
-                            >
-                                Borrar para ambos
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setClearOpen(false)}
-                                disabled={clearing}
-                                className="px-4 py-3 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors disabled:opacity-50"
-                            >
-                                Cancelar
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <ClearChatModal
+                    busy={clearing}
+                    onClearForMe={clearForMe}
+                    onDeleteForBoth={deleteForBoth}
+                    onCancel={() => setClearOpen(false)}
+                />
             )}
 
             {/* DELETE CONFIRMATION MODAL */}
