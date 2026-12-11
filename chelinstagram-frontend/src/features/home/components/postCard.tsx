@@ -2,7 +2,7 @@ import { Post, Comment } from "@/types/schema";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faComment as faCommentReg, faEdit } from '@fortawesome/free-regular-svg-icons';
 // 🟢 IMPORTANTE: Añadidos faVolumeMute y faVolumeUp
-import { faEllipsisVertical, faLocationDot, faThumbtack, faTrash, faXmark, faVolumeMute, faVolumeUp } from '@fortawesome/free-solid-svg-icons';
+import { faEllipsisVertical, faLocationDot, faPause, faPlay, faRotateLeft, faThumbtack, faTrash, faXmark, faVolumeMute, faVolumeUp } from '@fortawesome/free-solid-svg-icons';
 import { ROUTES } from "@/routes";
 import { useNavigate } from "react-router";
 import { useRef, useState } from "react";
@@ -48,6 +48,26 @@ const PostCard = ({
 
     // 🟢 NUEVO: Estado para el volumen en el feed
     const [isMuted, setIsMuted] = useState(true);
+
+    // Controles del video: arranca pausado y el usuario decide cuándo reproducir
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const [isPlaying, setIsPlaying] = useState(false);
+
+    const togglePlay = (e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        const video = videoRef.current;
+        if (!video) return;
+        if (video.paused) video.play().catch(() => { });
+        else video.pause();
+    };
+
+    const resetVideo = (e: React.MouseEvent<HTMLButtonElement>) => {
+        e.stopPropagation();
+        const video = videoRef.current;
+        if (!video) return;
+        video.currentTime = 0;
+        video.play().catch(() => { });
+    };
 
     const rawMediaUrl = post.mediaUrl || "";
     const fullMediaUrl = rawMediaUrl.startsWith('http') ? rawMediaUrl : `${Url}${rawMediaUrl}`;
@@ -186,15 +206,37 @@ const PostCard = ({
                 {post.mediaType === 'VIDEO' ? (
                     <>
                         <video
+                            ref={videoRef}
                             src={fullMediaUrl}
                             // 🟢 CAMBIO: object-contain bg-black para no cortar videos horizontales
                             className="w-full h-full object-contain bg-black"
                             controls={false}
-                            autoPlay
                             muted={isMuted}
                             loop
                             playsInline
+                            preload="metadata"
+                            onPlay={() => setIsPlaying(true)}
+                            onPause={() => setIsPlaying(false)}
                         />
+                        {/* Controles de reproducción: play/pausa y reiniciar */}
+                        <div className="absolute bottom-3 left-3 flex gap-2 z-30">
+                            <button
+                                type="button"
+                                onClick={togglePlay}
+                                aria-label={isPlaying ? 'Pausar video' : 'Reproducir video'}
+                                className="bg-black/70 hover:bg-black/90 backdrop-blur-md text-white w-9 h-9 flex items-center justify-center rounded-full shadow-lg transition-transform active:scale-95"
+                            >
+                                <FontAwesomeIcon icon={isPlaying ? faPause : faPlay} className="text-sm" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={resetVideo}
+                                aria-label="Reiniciar video"
+                                className="bg-black/70 hover:bg-black/90 backdrop-blur-md text-white w-9 h-9 flex items-center justify-center rounded-full shadow-lg transition-transform active:scale-95"
+                            >
+                                <FontAwesomeIcon icon={faRotateLeft} className="text-sm" />
+                            </button>
+                        </div>
                         {/* 🟢 NUEVO: Botón interactivo de volumen en el feed */}
                         <button
                             type="button"
