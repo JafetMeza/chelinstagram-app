@@ -34,6 +34,17 @@ type PostWithAuthorAndLikes = Post & {
  *              $ref: '#/components/schemas/Post'
  *      401:
  *        description: Unauthorized
+ *      500:
+ *        description: Error al procesar, subir o guardar el post. `message` trae un texto legible para el usuario
+ *        content:
+ *          application/json:
+ *            schema:
+ *              type: object
+ *              properties:
+ *                error:
+ *                  type: string
+ *                message:
+ *                  type: string
  *  get:
  *    summary: Get the feed of posts with optional pagination
  *    tags:
@@ -97,9 +108,25 @@ export const createPost = async (req: AuthRequest, res: Response) => {
         res.status(201).json(post);
     } catch (error) {
         console.error("CREATE POST ERROR:", error);
-        res.status(500).json({ error: 'Failed to create post' });
+        res.status(500).json({
+            error: 'Failed to create post',
+            message: getCreatePostErrorMessage(error),
+        });
     }
 };
+
+// Mensaje para el usuario según la etapa que falló (el detalle técnico queda solo en el log)
+const getCreatePostErrorMessage = (error: unknown): string => {
+    const text = error instanceof Error ? error.message : '';
+    if (/ffmpeg|video dimensions/i.test(text)) {
+        return 'No se pudo procesar el video. Intenta con otro archivo o con un recorte distinto.';
+    }
+    if (/storage/i.test(text)) {
+        return 'No se pudo subir el archivo. Revisa tu conexión e intenta de nuevo.';
+    }
+    return 'No se pudo publicar el chelfie. Intenta de nuevo.';
+};
+
 export const getFeed = async (req: AuthRequest, res: Response) => {
     try {
         const { userId } = req.user!;
