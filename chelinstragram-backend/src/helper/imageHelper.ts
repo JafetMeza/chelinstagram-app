@@ -109,13 +109,25 @@ const buildCropOrPadFilters = (
     return filters;
 };
 
+// Los celulares guardan el video horizontal y la rotación como metadato (tag `rotate` o Display Matrix).
+// ffmpeg aplica esa rotación al decodificar, así que con ±90°/±270° el frame real tiene ancho y alto intercambiados.
+const getStreamRotation = (stream: Record<string, any>): number => {
+    const sideData = (stream.side_data_list ?? []).find((s: Record<string, any>) => typeof s.rotation === 'number');
+    if (sideData) return sideData.rotation;
+    const tagRotate = parseFloat(stream.tags?.rotate ?? '');
+    return Number.isNaN(tagRotate) ? 0 : tagRotate;
+};
+
 const getVideoDimensions = (inputPath: string): Promise<{ width: number; height: number; }> => {
     return new Promise((resolve, reject) => {
         ffmpeg.ffprobe(inputPath, (err, data) => {
             if (err) return reject(err);
             const vs = data.streams.find(s => s.codec_type === 'video');
             if (!vs?.width || !vs?.height) return reject(new Error('Could not read video dimensions'));
-            resolve({ width: vs.width, height: vs.height });
+            const isQuarterTurn = Math.abs(getStreamRotation(vs)) % 180 === 90;
+            resolve(isQuarterTurn
+                ? { width: vs.height, height: vs.width }
+                : { width: vs.width, height: vs.height });
         });
     });
 };
