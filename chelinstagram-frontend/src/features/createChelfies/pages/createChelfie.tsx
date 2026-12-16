@@ -16,7 +16,8 @@ import VideoEditor, { CropData } from '@/components/ui/videoEditor';
 const CreateChelfie = () => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { loading, apiMethod, ok } = useAppSelector(state => state.apiData);
+    const { loading, apiMethod, ok, errorMessage } = useAppSelector(state => state.apiData);
+    const shareError = !loading && !ok && apiMethod === CreatePostApi.name ? errorMessage : "";
     const { user } = useAppSelector(state => state.authData);
     const theme = useAppSelector(state => state.theme);
 
@@ -177,6 +178,12 @@ const CreateChelfie = () => {
                     Share
                 </button>
             </div>
+
+            {shareError && (
+                <div role="alert" className="mx-4 mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+                    {shareError}
+                </div>
+            )}
 
             <div className="flex-1 overflow-y-auto">
                 {!preview ? (
