@@ -105,11 +105,14 @@ export const fetchMethod = async <T>(
       return asyncResponse<T>(ResponseStatus.NO_CONNECTION, null, "", connectionError);
     }
     else {
+      // Si el backend envía un `message` legible en el 500, se muestra; si no, el genérico
+      const body = await err?.json?.().catch(() => null);
+      const serverMessage = typeof body?.message === "string" ? body.message : "";
       return asyncResponse<T>(
         ResponseStatus.BAD_GATEWAY,
         null,
         "",
-        communicationError
+        serverMessage || communicationError
       );
     }
   }
